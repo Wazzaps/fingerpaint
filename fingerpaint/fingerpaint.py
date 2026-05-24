@@ -3,12 +3,12 @@ import _tkinter
 import argparse
 import contextlib
 import os
-import pkg_resources
 import subprocess as sp
 import sys
 import tkinter
 import tkinter.font
 from io import BytesIO
+from pathlib import Path
 
 import PIL.Image
 import PIL.ImageDraw
@@ -18,6 +18,7 @@ import pyudev
 DEFAULT_WIDTH = 600
 AA_FACTOR = 4  # Anti-aliasing
 OUTPUT_SCALE = 2
+FIX_PERMISSIONS_SCRIPT = Path(__file__).resolve().parent / 'data' / 'fix_permissions.sh'
 
 
 @contextlib.contextmanager
@@ -153,7 +154,7 @@ def permission_error():
         print('Touchpad access is currently restricted. Would you like to unrestrict it?', file=sys.stderr)
         response = input('[Yes]/no: ')
         if response.lower() in ('y', 'ye', 'yes', 'ok', 'sure', ''):
-            sp.call(['pkexec', pkg_resources.resource_filename('fingerpaint', 'data/fix_permissions.sh')])
+            sp.call(['pkexec', str(FIX_PERMISSIONS_SCRIPT)])
         else:
             print('Canceled.', file=sys.stderr)
 
