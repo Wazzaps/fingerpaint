@@ -29,6 +29,10 @@ If you are using X11, [Install `fingerpaint` via the AUR](https://aur.archlinux.
 
 If you are using Wayland, [Install `fingerpaint-wayland` via the AUR](https://aur.archlinux.org/packages/fingerpaint-wayland/).
 
+Both AUR packages install FingerPaint itself. The difference is their desktop
+backend dependencies: `fingerpaint` depends on `xorg-xinput` for X11 sessions,
+while `fingerpaint-wayland` depends on `dconf` for GNOME Wayland sessions.
+
 ### Nix (With Flakes)
 
 ```shell
