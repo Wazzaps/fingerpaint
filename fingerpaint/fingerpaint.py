@@ -9,6 +9,7 @@ import sys
 import tkinter
 import tkinter.font
 from io import BytesIO
+from pathlib import Path
 
 import PIL.Image
 import PIL.ImageDraw
@@ -48,7 +49,23 @@ def lock_pointer_wayland():
         sp.call(['dconf', 'write', '/org/gnome/desktop/peripherals/touchpad/send-events', prev_value])
 
 
-def make_ui(events, image_size, devname, args):
+def generate_base(script):
+    """Run before grabbing the pointer. An empty result means cancel."""
+    if not script.is_absolute() or not script.is_file():
+        raise ValueError('Expected an absolute path to a Python generator')
+    result = sp.run([sys.executable, '-I', '-X', 'utf8', str(script)], cwd=script.parent,
+                    stdout=sp.PIPE, check=True).stdout.decode('utf-8').strip()
+    if not result:
+        return None
+    path = Path(result)
+    if (not path.is_absolute() or path.resolve().parent != script.resolve().parent
+            or path.suffix.lower() not in ('.png', '.jpg', '.jpeg', '.webp')):
+        raise ValueError('Expected an image next to the generator')
+    with PIL.Image.open(path) as source:
+        return source.convert('RGBA')
+
+
+def make_ui(events, image_size, devname, args, base=None):
     top = tkinter.Tk()
 
     if args.fullscreen:
@@ -71,12 +88,18 @@ def make_ui(events, image_size, devname, args):
                                   size=args.hint_size, weight=args.hint_font_weight)
 
     canvas = tkinter.Canvas(top, bg=args.background, height=window_size[1], width=window_size[0], borderwidth=0, highlightthickness=0)
+    if base is not None:
+        from PIL import ImageTk, ImageOps
+        preview = ImageTk.PhotoImage(ImageOps.fit(base, window_size))
+        canvas.create_image(0, 0, image=preview, anchor='nw')
     canvas.create_text(
         (window_size[0] / 2, window_size[1] * 9 / 10), fill=args.hint_color, font=hint_font, justify=tkinter.CENTER,
         text=args.hint
     )
     aa_factor = AA_FACTOR * OUTPUT_SCALE
     image = PIL.Image.new("RGBA", (image_size[0] * aa_factor, image_size[1] * aa_factor), (0, 0, 0, 0))
+    if base is not None:
+        image = ImageOps.fit(base, image.size, method=PIL.Image.LANCZOS)
     image_canvas = PIL.ImageDraw.Draw(image)
 
     canvas.pack(fill=tkinter.BOTH, expand=True)
@@ -219,7 +242,15 @@ def main(args):
     else:
         scaled = (int(args.height / val_range[1] * val_range[0]), args.height)
 
-    make_ui(handler_loop(), scaled, devname, args)
+    base = None
+    if args.generator:
+        try:
+            base = generate_base(args.generator)
+        except (OSError, ValueError, sp.CalledProcessError, PIL.Image.DecompressionBombError):
+            sys.exit('Could not generate the starting image')
+        if base is None:
+            return
+    make_ui(handler_loop(), scaled, devname, args, base)
     del touchpad
 
 
@@ -281,6 +312,8 @@ def cli():
         '-o', '--output', type=str, required=True,
         help='Output file path'
     )
+    parser.add_argument('--generator', type=Path, metavar='SCRIPT',
+                        help='Generate a starting image with a trusted Python script before drawing')
     args = parser.parse_args()
 
     if args.dark:
