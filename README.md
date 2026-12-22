@@ -55,3 +55,14 @@ fingerpaint --hint="Press any key or click to finish drawing"\n"Image will be co
 - Digitize your signature to sign PDFs
 - Enter complex characters (e.g. Math symbols) or Asian scripts
 - Doodle I guess
+
+## Optional image generator
+
+Run `fingerpaint --generator /absolute/path/to/generate.py -o drawing.png`. The dialog runs before touchpad capture. The starting image is center-cropped to the touchpad aspect ratio and is included in the exported PNG. Use a separate output filename.
+
+The script runs with your permissions in isolated mode. It receives no artwork or credentials from the editor. It should print the absolute path of one PNG or JPEG stored alongside the script, print nothing on cancellation, and exit with a nonzero status on failure. Any prompt, authentication or charge confirmation belongs in the generator. To test locally, put a sample.png next to this script.
+
+```python
+from pathlib import Path
+print(Path(__file__).resolve().with_name("sample.png"))
+```
